@@ -156,7 +156,8 @@ MIGraphX is not available or cannot load the model; `--backend rocm` makes that 
 ./build-vulkan/rtmdet_sahi rtmdet_s.onnx images/ --full -n classes.txt
 ```
 
-The model is loaded once and every image is processed with it. Output boxes are drawn with a label (class name and
+The model is loaded once and every image is processed with it. `.png` inputs are converted to JPEG (in memory,
+quality 95) before detection, and their outputs are saved as `<name>_det.jpg`. Output boxes are drawn with a label (class name and
 score) on a green background.
 
 | Option | Default | Meaning |
