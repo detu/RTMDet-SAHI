@@ -491,11 +491,38 @@ static std::vector<Region> sahi_regions(int img_w, int img_h, int slice_size, co
     return regions;
 }
 
-// Draw boxes with "<class name> <score>" labels on a green background
+// Colour of a class: hues stepped by the golden angle, so consecutive class ids
+// get clearly different colours and every id (however large) has its own;
+// brightness alternates so classes with similar hues still differ.
+static cv::Scalar class_color(int class_id) {
+    const unsigned id = static_cast<unsigned>(std::max(0, class_id));
+    const double h = std::fmod(id * 0.618033988749895, 1.0) * 6.0;  // hue sector 0..6
+    const double s = 0.85;
+    const double v = (id % 2 == 0) ? 1.0 : 0.8;
+    const int sector = static_cast<int>(h) % 6;
+    const double f = h - std::floor(h);
+    const double p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+    double r = v, g = t, b = p;
+    switch (sector) {
+        case 0: r = v; g = t; b = p; break;
+        case 1: r = q; g = v; b = p; break;
+        case 2: r = p; g = v; b = t; break;
+        case 3: r = p; g = q; b = v; break;
+        case 4: r = t; g = p; b = v; break;
+        default: r = v; g = p; b = q; break;
+    }
+    return cv::Scalar(std::round(b * 255), std::round(g * 255), std::round(r * 255));  // BGR
+}
+
+// Black or white text, whichever reads better on the given background
+static cv::Scalar text_color_on(const cv::Scalar& bg) {
+    const double luma = 0.114 * bg[0] + 0.587 * bg[1] + 0.299 * bg[2];
+    return luma > 140 ? cv::Scalar(0, 0, 0) : cv::Scalar(255, 255, 255);
+}
+
+// Draw boxes with "<class name> <score>" labels, one colour per class
 static void draw_detections(cv::Mat& bgr_image, const std::vector<Detection>& dets,
                             const std::vector<std::string>& names) {
-    const cv::Scalar GREEN(0, 255, 0);  // BGR
-    const cv::Scalar BLACK(0, 0, 0);
     const int FONT = cv::FONT_HERSHEY_SIMPLEX;
     const double FONT_SCALE = 0.5;
     const int FONT_THICKNESS = 1;
@@ -504,7 +531,8 @@ static void draw_detections(cv::Mat& bgr_image, const std::vector<Detection>& de
     for (const auto& det : dets) {
         cv::Rect box(static_cast<int>(std::round(det.box.x)), static_cast<int>(std::round(det.box.y)),
                      static_cast<int>(std::round(det.box.width)), static_cast<int>(std::round(det.box.height)));
-        cv::rectangle(bgr_image, box, GREEN, 2);
+        const cv::Scalar color = class_color(det.class_id);
+        cv::rectangle(bgr_image, box, color, 2);
 
         char score[16];
         std::snprintf(score, sizeof(score), "%.2f", det.confidence);
@@ -520,9 +548,9 @@ static void draw_detections(cv::Mat& bgr_image, const std::vector<Detection>& de
         int bg_y = box.y - bg_h;
         if (bg_y < 0) bg_y = std::min(std::max(box.y, 0), std::max(0, bgr_image.rows - bg_h));
 
-        cv::rectangle(bgr_image, cv::Rect(bg_x, bg_y, bg_w, bg_h), GREEN, cv::FILLED);
+        cv::rectangle(bgr_image, cv::Rect(bg_x, bg_y, bg_w, bg_h), color, cv::FILLED);
         cv::putText(bgr_image, label, cv::Point(bg_x + PAD, bg_y + PAD + ts.height),
-                    FONT, FONT_SCALE, BLACK, FONT_THICKNESS, cv::LINE_AA);
+                    FONT, FONT_SCALE, text_color_on(color), FONT_THICKNESS, cv::LINE_AA);
     }
 }
 

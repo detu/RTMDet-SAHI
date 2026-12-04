@@ -158,7 +158,8 @@ MIGraphX is not available or cannot load the model; `--backend rocm` makes that 
 
 The model is loaded once and every image is processed with it. `.png` inputs are converted to JPEG (in memory,
 quality 95) before detection, and their outputs are saved as `<name>_det.jpg`. Output boxes are drawn with a label (class name and
-score) on a green background.
+score) in a colour of their class: each class id gets its own colour, the same in every image, with black or white
+label text, whichever reads better on it.
 
 | Option | Default | Meaning |
 |---|---|---|
